@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phonon Test Bench</title>
+<meta name="description" content="Local listening bench for the Phonon 40M text-to-speech models in English and Hindi.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-lang="en">
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="34" height="34">
+          <rect width="32" height="32" rx="8" fill="#171a18"/>
+          <path d="M8.5 13.5v5M12.75 9.5v13M17 5.5v21M21.25 11v10" stroke="#f7f7f2" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="25.2" cy="16" r="1.8" fill="#f2a900"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Phonon Test Bench</h1>
+        <p>On-device text-to-speech &middot; 40M &middot; 24 kHz</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="statusPill" class="status-pill is-checking" title="Local runtime status">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="statusText">Checking ptts&hellip;</span>
+      </span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="model-bar" aria-label="Model">
+    <div class="model-switch" role="tablist" aria-label="Choose model language">
+      <button class="model-tab is-active" type="button" role="tab" data-lang="en" aria-selected="true">
+        <span class="model-code">EN</span>
+        <span class="model-meta"><strong>English</strong><small>phonon-40m-en</small></span>
+      </button>
+      <button class="model-tab" type="button" role="tab" data-lang="hi" aria-selected="false">
+        <span class="model-code">हिं</span>
+        <span class="model-meta"><strong>हिन्दी</strong><small>phonon-40m-hi</small></span>
+      </button>
+    </div>
+    <div class="model-specs" aria-label="Model facts">
+      <span>q8 GGUF &middot; 71 MiB</span>
+      <span>CPU &middot; streamed</span>
+      <span>24 kHz mono WAV</span>
+    </div>
+  </section>
+
+  <div class="workspace">
+
+    <!-- ============ TEXT ============ -->
+    <section class="panel text-panel" aria-labelledby="textTitle">
+      <div class="panel-head">
+        <h2 id="textTitle">Text to speak</h2>
+        <div class="panel-tools">
+          <label class="btn btn-quiet btn-small file-btn" for="fileInput">
+            Import .txt
+            <input type="file" id="fileInput" accept=".txt,.md,.text,text/plain" hidden>
+          </label>
+          <button type="button" class="btn btn-quiet btn-small" id="clearTextBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="samples" id="sampleRow" role="group" aria-label="Sample texts"></div>
+
+      <label class="sr-only" for="textInput">Text to speak</label>
+      <textarea id="textInput" rows="7" maxlength="3000" spellcheck="true" autocapitalize="off"
+        placeholder="Type or paste what you want to hear&hellip;"></textarea>
+
+      <div id="scriptHint" class="hint-bar" hidden>
+        <span id="scriptHintText"></span>
+        <button type="button" class="link-btn" id="scriptSwitchBtn"></button>
+      </div>
+
+      <div class="text-foot">
+        <span class="counter"><span id="charCount">0</span> / 3,000 characters</span>
+        <span class="kbd-hint">or press <kbd>&#8984;</kbd><kbd>&#8629;</kbd> to generate</span>
+      </div>
+    </section>
+
+    <!-- ============ VOICE ============ -->
+    <section class="panel voice-panel" aria-labelledby="voiceTitle">
+      <div class="panel-head">
+        <h2 id="voiceTitle">Voice <span class="count" id="voiceCount"></span></h2>
+        <button type="button" class="link-btn" id="voicesRefreshBtn" title="Re-read the voice catalog from ptts">Refresh</button>
+      </div>
+      <div class="search-wrap" id="voiceSearchWrap" hidden>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="voiceSearch" type="search" placeholder="Filter voices by name or style&hellip;" aria-label="Filter voices" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="voiceList" class="voice-list" role="radiogroup" aria-label="Voice">
+        <p class="list-placeholder">Loading voices&hellip;</p>
+      </div>
+      <div class="voice-note" id="voiceNote" aria-live="polite"></div>
+    </section>
+
+    <!-- ============ SETTINGS ============ -->
+    <section class="panel settings-panel" aria-labelledby="settingsTitle">
+      <div class="panel-head">
+        <h2 id="settingsTitle">Settings</h2>
+        <button type="button" class="link-btn" id="resetSettingsBtn">Reset to defaults</button>
+      </div>
+
+      <div class="knob">
+        <div class="knob-head">
+          <label for="paceRange">Pace</label>
+          <output id="paceOut" for="paceRange">natural</output>
+        </div>
+        <input type="range" id="paceRange" class="range-bipolar" min="-0.5" max="0.5" step="0.05" value="0">
+        <div class="range-ends"><span>faster</span><code id="paceCode">duration_delta=0</code><span>slower</span></div>
+      </div>
+
+      <div class="knob">
+        <div class="knob-head">
+          <label for="tempRange">Temperature</label>
+          <output id="tempOut" for="tempRange">0.30</output>
+        </div>
+        <input type="range" id="tempRange" min="0" max="1" step="0.05" value="0.3">
+        <div class="range-ends"><span>steady</span><code id="tempCode">temperature=0.30</code><span>lively</span></div>
+      </div>
+
+      <div class="field">
+        <label for="seedInput">Seed</label>
+        <div class="seed-wrap">
+          <input id="seedInput" type="text" inputmode="numeric" pattern="[0-9]*" value="4242424242424242" autocomplete="off" spellcheck="false" aria-describedby="seedHelp">
+          <button id="diceBtn" class="btn btn-square" type="button" title="New random seed" aria-label="New random seed">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"/></svg>
+          </button>
+        </div>
+        <small id="seedHelp">Same text, voice &amp; seed &rarr; same take. Change it for a new variation.</small>
+      </div>
+
+      <details class="advanced" id="advancedBox">
+        <summary>More knobs</summary>
+        <div class="advanced-grid">
+          <div class="field">
+            <label for="cfgInput">CFG coefficient <span class="opt">optional</span></label>
+            <input id="cfgInput" type="number" min="0" max="5" step="0.1" placeholder="auto" inputmode="decimal">
+            <small>Classifier-free guidance &middot; 1.0 disables</small>
+          </div>
+          <div class="field">
+            <label for="threadsInput">CPU threads <span class="opt">optional</span></label>
+            <input id="threadsInput" type="number" min="1" max="32" step="1" placeholder="all cores" inputmode="numeric">
+            <small>Try 4 on this M2 for single streams</small>
+          </div>
+          <div class="field span-2">
+            <label for="rewritesSelect">Text rewrites</label>
+            <select id="rewritesSelect">
+              <option value="default">default &mdash; numbers, money, dates, emails, URLs</option>
+              <option value="all">all &mdash; also phones, times, dates</option>
+              <option value="none">none &mdash; hand text to the tokenizer as written</option>
+            </select>
+            <small>How numbers &amp; symbols are spelled out before synthesis</small>
+          </div>
+          <div class="field span-2">
+            <div class="fixed-fact">
+              <span><b>Quantization</b> q8 GGUF &middot; 71 MiB &middot; CPU</span>
+              <span><b>Output</b> 24 kHz &middot; mono &middot; 16-bit WAV</span>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <div id="genError" class="alert" role="alert" hidden></div>
+      <div class="gen-actions">
+        <button id="generateBtn" class="btn btn-generate" type="button">
+          <svg class="gen-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8.5 6.5v11M13 3.5v17M17.5 7.5v9M21 11v2"/></svg>
+          <span class="spinner gen-spinner" aria-hidden="true" hidden></span>
+          <span id="generateLabel">Generate audio</span>
+          <kbd>&#8984;&#8629;</kbd>
+        </button>
+        <button id="cancelBtn" class="btn btn-cancel" type="button" hidden title="Cancel generation (Esc)">Cancel</button>
+      </div>
+    </section>
+
+    <!-- ============ RESULT ============ -->
+    <section class="panel result-panel" aria-labelledby="resultTitle">
+      <div class="panel-head">
+        <h2 id="resultTitle">Output</h2>
+        <div class="result-actions">
+          <span id="resultFile" class="file-name">No take yet</span>
+          <button id="revealBtn" class="btn btn-quiet btn-small" type="button" disabled title="Show the WAV in Finder">Show in Finder</button>
+          <a id="downloadBtn" class="btn btn-dark btn-small" href="#" download hidden>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
+            Download WAV
+          </a>
+        </div>
+      </div>
+
+      <div class="deck" id="deck" data-state="empty">
+        <div class="deck-top">
+          <span class="deck-badge" id="deckBadge">EN &middot; default</span>
+          <span class="deck-state" id="deckState">Waiting for text</span>
+        </div>
+        <div class="wave-wrap" id="waveWrap">
+          <canvas id="waveCanvas" aria-hidden="true"></canvas>
+          <div class="deck-loading" id="deckLoading" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="deckLoadingText">Synthesizing&hellip;</span>
+          </div>
+        </div>
+        <div class="deck-controls">
+          <button id="playBtn" class="play-btn" type="button" aria-label="Play" disabled>
+            <svg class="ic-play" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2Z"/></svg>
+            <svg class="ic-pause" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1"/><rect x="13.8" y="5" width="4.2" height="14" rx="1"/></svg>
+          </button>
+          <span class="timecode" id="timecode">0:00.0 <i>/</i> 0:00.0</span>
+          <input type="range" id="seekRange" class="seek" min="0" max="1" step="0.01" value="0" aria-label="Seek audio" disabled>
+        </div>
+      </div>
+
+      <dl class="stats" aria-label="Take details">
+        <div><dt>Audio length</dt><dd id="statDur">&mdash;</dd></div>
+        <div><dt>Rendered in</dt><dd id="statGen">&mdash;</dd></div>
+        <div><dt>Real-time factor</dt><dd id="statRtf">&mdash;</dd></div>
+        <div><dt>First audio</dt><dd id="statChunk">&mdash;</dd></div>
+        <div><dt>Peak RAM</dt><dd id="statRss">&mdash;</dd></div>
+      </dl>
+
+      <details class="log-box" id="logBox">
+        <summary>Command &amp; runner log</summary>
+        <div class="cmd-line">
+          <code id="cmdText">&mdash;</code>
+          <button id="copyCmdBtn" class="mini-btn" type="button">Copy</button>
+        </div>
+        <pre id="logText" class="log-pre">&mdash;</pre>
+      </details>
+    </section>
+
+    <!-- ============ HISTORY ============ -->
+    <section class="panel history-panel" aria-labelledby="historyTitle">
+      <div class="panel-head">
+        <h2 id="historyTitle">Takes <span class="count" id="historyCount">0</span></h2>
+        <div class="panel-tools">
+          <button id="revealFolderBtn" class="btn btn-quiet btn-small" type="button">Open outputs folder</button>
+        </div>
+      </div>
+      <div id="historyList" class="history-list"></div>
+      <div id="historyEmpty" class="empty-state">
+        Nothing here yet. Every take you generate is saved as a WAV in <code>outputs/</code> and listed here, so you can replay takes, compare voices and reload settings.
+      </div>
+    </section>
+
+  </div>
+
+  <footer class="foot">
+    <p>Runs entirely on this Mac through the local <code>ptts</code> binary. No cloud, no accounts, no telemetry.</p>
+    <p>Model weights: CC BY-NC 4.0 (non-commercial) &middot; Runtime: MIT / Apache-2.0</p>
+  </footer>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

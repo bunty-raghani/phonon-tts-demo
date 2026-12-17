@@ -1,0 +1,26 @@
+# Generated audio, metadata and runner logs (stay on your machine)
+outputs/
+trace-*.json
+*.log
+
+# Environment files and secrets — never commit tokens or credentials
+.env
+.env.*
+*.token
+*.pem
+*.key
+.hf_token
+.netrc
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
